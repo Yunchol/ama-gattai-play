@@ -42,7 +42,6 @@
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 覚えられなくても遊べる */ } },
   };
-  let dropPool = null;        // 開発用:落ちてくるものを選んだとき、その段の並び
   // スマホに古い画像やデータが残らないように、毎回読み直す(試作のあいだだけ)
   const fresh = (url) => (window.PUBLISHED ? url : url + (url.includes('?') ? '&' : '?') + 'v=' + (window.V || Date.now()));
   const canvas = $('game'), ctx = canvas.getContext('2d');
@@ -149,7 +148,6 @@
     updateHud(); buildRoad();
   }
   function randomDrop() {
-    if (dropPool && dropPool.length) return dropPool[Math.floor(Math.random() * dropPool.length)];
     const n = Math.min(cfg.drop_count, evo.length, DROP_WEIGHTS.length);
     const ws = DROP_WEIGHTS.slice(0, n), sum = ws.reduce((a, b) => a + b, 0);
     let r = Math.random() * sum;
@@ -445,18 +443,12 @@
     drop: (x) => { holdX = x; canDropAt = 0; drop(); },
     spawn: (level, x, y) => add(makeBody(level, x ?? W / 2, y ?? BOX_TOP + 40)),
     state: () => ({ score, topLevel, gameOver, count: bodies.size, cover: lineCover.length }),
-    get evo() { return evo; }, get cfg() { return cfg; }, images,
-    // 開発用(src/dev.js から使う)
-    relayout: () => { layout(); fitWorld(); start(); resize(); },
-    setPool: (levels) => { dropPool = levels && levels.length ? levels : null; held = randomDrop(); nextLevel = randomDrop(); updateHud(); },
-    restart: () => start(),
+    get evo() { return evo; },
   };
 
   load().then(() => {
     $('loading').hidden = true;
     buildRoad(); fitWorld(); start(); resize(); requestAnimationFrame(loop);
-    // 開発用の調整画面:アドレスの最後に #dev を付けて開いたときだけ読む
-    if (location.hash === '#dev') { const sc = document.createElement('script'); sc.src = fresh('src/dev.js'); document.body.append(sc); }
   }).catch((e) => {
     $('loading').textContent = '読み込めませんでした。README の「動かし方」のとおり、サーバーを立てて開いてください';
     console.error(e);

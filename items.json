@@ -1,8 +1,8 @@
 {
   "_memo": "evolution が進化の順番(仮)。落ちてくるのは先頭から drop_count 個。順番を変えるときはここだけ直す。形はすべて画像の輪郭(hitbox)。画像がないものは丸で代わりに描く",
   "drop_count": 5,
-  "base_r": 23,
-  "grow": 1.18,
+  "base_r": 20,
+  "grow": 1.17,
   "evolution": [
     "salt",
     "mikan",
