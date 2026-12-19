@@ -1,0 +1,425 @@
+// 海士町 合体パズル(試作)
+// アイテムの設定と進化の順番は items.json。ここには書かない。
+(() => {
+  'use strict';
+  const { Engine, Bodies, Body, Composite, Events, Common } = Matter;
+  Common.setDecomp(window.decomp);
+
+  // ---- 世界の大きさ(論理座標。画面に合わせて拡大縮小する) ----
+  const W = 400;              // 世界の幅
+  // 箱の深さは、画面いっぱいの横幅になるように fitWorld() で決める(この範囲で)
+  const DEPTH_MIN = 340, DEPTH_MAX = 560;
+  let BOX_DEPTH = 500;
+  const BOX_L = 10, BOX_R = W - 10;
+  // 上の余白は、落ちてくるもののうち一番背の高いものに合わせて load() で決める
+  let BOX_TOP = 120;          // 箱のふち = あふれ判定の線
+  let BOX_B = BOX_TOP + BOX_DEPTH;
+  let H = BOX_B + 6;          // 世界の高さ
+  const WALL = 60;
+
+  // ---- 遊びの調整 ----
+  const BASE_R = 23;          // 1番目の大きさ(同じ面積の円の半径)
+  const GROW = 1.18;          // 1段ごとの大きさの倍率
+  const DROP_WEIGHTS = [30, 25, 20, 15, 10]; // 落ちてくる5つの出やすさ
+  const DROP_COOLDOWN = 550;  // 次を落とせるまで(ms)
+  const OVER_GRACE = 2000;    // 線を越えてから終わるまで(ms)
+  const SETTLE_AGE = 1200;    // 落としてからこの時間までは判定しない(ms)
+  const HIT_SCALE = 1;        // 当たり判定は見た目と同じ大きさ(小さいと、めり込んで見える)
+  const LEVEL_COLORS = ['#f2c14e', '#f08a4b', '#d96c75', '#9b6bb3', '#5b8bd9', '#4fb3a9', '#7bbf5a', '#c49a6c', '#8a6d5a', '#c0504d', '#2f5d62', '#3d6b33'];
+
+  // ---- 状態 ----
+  let cfg, evo, images = {}, hitboxes = {};
+  let engine, held, nextLevel, canDropAt = 0, score = 0, best = 0, topLevel = 0;
+  let overSince = null, gameOver = false, holdX = W / 2, started = false;
+  let effects = [];
+  let seen = new Set();       // これまでに出したもの(キャラクター一覧で見せる)。ゲームをまたいで残る
+  const bodies = new Set();
+
+  const $ = (id) => document.getElementById(id);
+  // 端末に覚えておく(使えないブラウザでも止まらないように)
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 覚えられなくても遊べる */ } },
+  };
+  let dropPool = null;        // 開発用:落ちてくるものを選んだとき、その段の並び
+  // スマホに古い画像やデータが残らないように、毎回読み直す(試作のあいだだけ)
+  const fresh = (url) => (window.PUBLISHED ? url : url + (url.includes('?') ? '&' : '?') + 'v=' + (window.V || Date.now()));
+  const canvas = $('game'), ctx = canvas.getContext('2d');
+  let scale = 1, dpr = 1;
+
+  // ---- 読み込み ----
+  async function load() {
+    cfg = await (await fetch(fresh('items.json'), { cache: 'no-store' })).json();
+    evo = cfg.evolution.map((id, i) => ({ id, level: i, ...cfg.items[id] }));
+    await Promise.all(evo.map(async (it) => {
+      if (it.image) images[it.id] = await loadImage(it.image);
+      if (it.hitbox) {
+        try { hitboxes[it.id] = await (await fetch(fresh(it.hitbox), { cache: 'no-store' })).json(); } catch (e) { /* 丸で代用 */ }
+      }
+    }));
+    layout();
+    best = Number(store.get('ama-gattai-best') || 0);
+    try { seen = new Set(JSON.parse(store.get('ama-gattai-seen') || '[]')); } catch (e) { seen = new Set(); }
+    evo.slice(0, cfg.drop_count).forEach((it) => seen.add(it.id)); // 落ちてくるものは最初から見えている
+  }
+  // 大きさを決める。全体の大きさ(base_r)・段ごとの倍率(grow)・1つずつの size は items.json
+  function layout() {
+    const baseR = cfg.base_r || BASE_R, grow = cfg.grow || GROW;
+    evo.forEach((it) => { it.size = (cfg.items[it.id] || {}).size; it.r = baseR * Math.pow(grow, it.level) * (it.size || 1); prepare(it); });
+    // 持っているときに上が切れない高さと、箱のふちの高さを決める
+    const drops = evo.slice(0, cfg.drop_count);
+    // 持っているものは底をふちにそろえるので、いちばん背の高いものが入る分だけ空ける
+    BOX_TOP = Math.max(...drops.map((it) => (it.kind === 'polygon' ? it.h : it.r * 2))) + 16;
+  }
+  // 持っているものの高さ。大きさに関係なく、底が箱のふちのすぐ上にくる
+  function holdY(level) {
+    const it = evo[level];
+    return BOX_TOP - 8 - (it.kind === 'polygon' ? it.h + it.drawOff.y : it.r);
+  }
+  // 画像はいったん取ってきてから読む(公開先のページでは、ファイルを直接 <img> で読めないことがあるため)
+  async function loadImage(src) {
+    let url = fresh(src);
+    try { const r = await fetch(url, { cache: 'no-store' }); if (r.ok) url = URL.createObjectURL(await r.blob()); } catch (e) { /* そのまま読む */ }
+    return new Promise((res) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = () => res(null); // 画像がなければ色と名前で描く
+      img.src = url;
+    });
+  }
+
+  // ---- 形を作る ----
+  // 形はどれも画像の輪郭(hitbox)。同じ段なら面積がだいたい同じになるように大きさを決める
+  const BODY_OPTS = { restitution: 0.1, friction: 0.4, frictionStatic: 0.7, frictionAir: 0.012, slop: 0.02, density: 0.0012, label: 'item' };
+  function polyArea(pts) {
+    let a = 0;
+    for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length]; a += x1 * y2 - x2 * y1; }
+    return Math.abs(a) / 2;
+  }
+  function asCircle(it) { it.kind = 'circle'; it.w = it.h = it.r * 2; }
+  function prepare(it) {
+    const hb = hitboxes[it.id];
+    if (it.shape !== 'polygon' || !hb) return asCircle(it);
+    // 中身の面積と外枠の面積の間をとって大きさを決める(イカのようにすき間の多いものが大きくなりすぎない)
+    const area = Math.sqrt((hb.area || polyArea(hb.hitbox)) * hb.width * hb.height);
+    const s = Math.sqrt((Math.PI * it.r * it.r) / area);
+    it.w = hb.width * s; it.h = hb.height * s;
+    // 当たり判定の点。画像の真ん中を原点にして、見た目より少し小さく
+    it.verts = hb.hitbox.map(([px, py]) => ({ x: (px - hb.width / 2) * s * HIT_SCALE, y: (py - hb.height / 2) * s * HIT_SCALE }));
+    const probe = buildPoly(it, 0, 0);
+    if (!probe) return asCircle(it);
+    it.kind = 'polygon';
+    // 体の位置(重心)から見て、画像の左上がどこにあるか
+    const minX = Math.min(...it.verts.map((v) => v.x)), minY = Math.min(...it.verts.map((v) => v.y));
+    it.drawOff = {
+      x: probe.bounds.min.x - probe.position.x - minX - it.w / 2,
+      y: probe.bounds.min.y - probe.position.y - minY - it.h / 2,
+    };
+  }
+  function buildPoly(it, x, y) {
+    const b = Bodies.fromVertices(x, y, [it.verts.map((v) => ({ x: v.x, y: v.y }))], { ...BODY_OPTS }, false, 0.01, 1);
+    return b && b.vertices && b.vertices.length >= 3 ? b : null;
+  }
+  function makeBody(level, x, y) {
+    const it = evo[level];
+    const body = it.kind === 'polygon' ? buildPoly(it, x, y) : Bodies.circle(x, y, it.r * HIT_SCALE, { ...BODY_OPTS });
+    body.level = level;
+    body.born = performance.now();
+    return body;
+  }
+
+  // ---- 始める ----
+  function start() {
+    if (engine) { Composite.clear(engine.world, false); Engine.clear(engine); }
+    engine = Engine.create({ positionIterations: 20, velocityIterations: 14 });
+    engine.gravity.y = 1;
+    const wallOpts = { isStatic: true, friction: 0.4, label: 'wall' };
+    Composite.add(engine.world, [
+      Bodies.rectangle(W / 2, BOX_B + WALL / 2, W + WALL * 2, WALL, wallOpts),
+      Bodies.rectangle(BOX_L - WALL / 2, H / 2, WALL, H * 2, wallOpts),
+      Bodies.rectangle(BOX_R + WALL / 2, H / 2, WALL, H * 2, wallOpts),
+    ]);
+    Events.on(engine, 'collisionStart', onCollide);
+    Events.on(engine, 'collisionActive', onCollide);
+    bodies.clear(); effects = [];
+    score = 0; topLevel = 0; overSince = null; gameOver = false; canDropAt = 0;
+    held = randomDrop(); nextLevel = randomDrop();
+    $('over').hidden = true;
+    updateHud(); buildRoad();
+  }
+  function randomDrop() {
+    if (dropPool && dropPool.length) return dropPool[Math.floor(Math.random() * dropPool.length)];
+    const n = Math.min(cfg.drop_count, evo.length, DROP_WEIGHTS.length);
+    const ws = DROP_WEIGHTS.slice(0, n), sum = ws.reduce((a, b) => a + b, 0);
+    let r = Math.random() * sum;
+    for (let i = 0; i < n; i++) { if ((r -= ws[i]) < 0) return i; }
+    return 0;
+  }
+
+  // ---- 合体 ----
+  function onCollide(ev) {
+    for (const pair of ev.pairs) {
+      const a = pair.bodyA.parent, b = pair.bodyB.parent;
+      if (a === b || a.label !== 'item' || b.label !== 'item') continue;
+      if (a.level !== b.level || a.merging || b.merging) continue;
+      a.merging = b.merging = true;
+      queueMicrotask(() => merge(a, b));
+    }
+  }
+  function merge(a, b) {
+    if (!bodies.has(a) || !bodies.has(b)) return;
+    const level = a.level;
+    const x = (a.position.x + b.position.x) / 2, y = (a.position.y + b.position.y) / 2;
+    remove(a); remove(b);
+    if (level === evo.length - 1) {
+      // 最後のもの同士は、くっつくと消える
+      addScore(100);
+      effects.push({ x, y, t: performance.now(), r: evo[level].r * 2, big: true, text: '+100' });
+      return;
+    }
+    const nb = makeBody(level + 1, x, y);
+    Body.setVelocity(nb, { x: (a.velocity.x + b.velocity.x) / 2, y: (a.velocity.y + b.velocity.y) / 2 });
+    nb.born = 0; // 合体でできたものは、すぐあふれ判定に入る
+    add(nb);
+    const pts = ((level + 2) * (level + 1)) / 2; // 段が上がるほど高い(1, 3, 6, 10…)
+    addScore(pts);
+    effects.push({ x, y, t: performance.now(), r: evo[level + 1].r, text: '+' + pts });
+    if (level + 1 > topLevel) topLevel = level + 1;
+    if (!seen.has(evo[level + 1].id)) unlock(evo[level + 1]);
+    buildRoad();
+  }
+  function add(b) { bodies.add(b); Composite.add(engine.world, b); }
+  function remove(b) { bodies.delete(b); Composite.remove(engine.world, b); }
+  function addScore(p) { score += p; updateHud(); }
+
+  // ---- 落とす ----
+  function drop() {
+    const now = performance.now();
+    if (gameOver || now < canDropAt || held == null) return;
+    const it = evo[held];
+    const b = makeBody(held, clampX(holdX, held), holdY(held));
+    Body.setAngle(b, (Math.random() - 0.5) * 0.2);
+    add(b);
+    held = nextLevel; nextLevel = randomDrop();
+    canDropAt = now + DROP_COOLDOWN;
+    if (!started) { started = true; $('hint').classList.add('gone'); }
+    updateHud();
+  }
+  function clampX(x, level) {
+    const half = evo[level].w / 2;
+    return Math.max(BOX_L + half + 1, Math.min(BOX_R - half - 1, x));
+  }
+
+  // ---- あふれ判定 ----
+  function checkOver(now) {
+    let over = false;
+    for (const b of bodies) {
+      if (now - b.born < SETTLE_AGE) continue;
+      if (b.bounds.min.y < BOX_TOP && Math.abs(b.velocity.y) < 1.5) { over = true; break; }
+    }
+    if (over) {
+      if (overSince == null) overSince = now;
+      if (now - overSince > OVER_GRACE) endGame();
+    } else overSince = null;
+  }
+  function endGame() {
+    gameOver = true;
+    const isBest = score > best;
+    if (isBest) { best = score; store.set('ama-gattai-best', String(best)); }
+    $('overScore').textContent = score;
+    $('overBest').textContent = isBest ? 'ベスト更新!' : 'ベスト ' + best + ' 点';
+    const it = evo[topLevel];
+    $('overReach').innerHTML = '';
+    $('overReach').append(picOf(it), document.createTextNode(it.name));
+    $('over').hidden = false;
+    updateHud();
+  }
+
+  // ---- 画面の表示(点数・つぎ・進化の順番) ----
+  function picOf(it) {
+    const img = images[it.id];
+    if (img) { const el = document.createElement('img'); el.src = img.src; el.alt = it.name; return el; }
+    const el = document.createElement('div');
+    el.className = 'pic'; el.style.background = LEVEL_COLORS[it.level % LEVEL_COLORS.length];
+    el.style.display = 'grid'; el.style.placeItems = 'center'; el.style.color = '#fff'; el.style.fontSize = '10px';
+    el.textContent = it.name.slice(0, 4);
+    return el;
+  }
+  function updateHud() {
+    $('score').textContent = score;
+    $('best').textContent = Math.max(best, score);
+    const nx = $('next'); nx.innerHTML = '';
+    if (nextLevel != null) nx.append(picOf(evo[nextLevel]));
+  }
+  function buildRoad() {
+    const road = $('road'); road.innerHTML = '';
+    evo.forEach((it, i) => {
+      const open = seen.has(it.id);
+      const cell = document.createElement('div');
+      cell.className = 'road-item' + (open ? ' got' : ' secret') + (i === topLevel && i >= cfg.drop_count ? ' top' : '') + (it.id === justUnlocked ? ' new' : '');
+      const pic = document.createElement('div'); pic.className = 'pic';
+      if (!open) { pic.textContent = '?'; cell.title = 'まだ出ていない'; }
+      else {
+        cell.title = it.name;
+        const img = images[it.id];
+        if (img) { const el = document.createElement('img'); el.src = img.src; el.alt = it.name; pic.append(el); }
+        else { pic.style.background = LEVEL_COLORS[i % LEVEL_COLORS.length]; pic.textContent = it.name.slice(0, 3); }
+      }
+      cell.append(pic); road.append(cell);
+    });
+  }
+  // はじめて出たものを、キャラクター一覧に出す
+  let justUnlocked = null, unlockTimer = 0;
+  function unlock(it) {
+    seen.add(it.id);
+    store.set('ama-gattai-seen', JSON.stringify([...seen]));
+    justUnlocked = it.id;
+    const box = $('unlock'); box.innerHTML = '';
+    const img = images[it.id];
+    if (img) { const el = document.createElement('img'); el.src = img.src; el.alt = ''; box.append(el); }
+    const t = document.createElement('div'); t.innerHTML = '<small>はじめて出た!</small>';
+    const nm = document.createElement('b'); nm.textContent = it.name + ' 解放'; t.append(nm); box.append(t);
+    box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+    clearTimeout(unlockTimer);
+    unlockTimer = setTimeout(() => { box.classList.remove('show'); justUnlocked = null; buildRoad(); }, 2400);
+  }
+
+  // ---- 描く ----
+  function fitWorld() {
+    const stage = $('stage');
+    const ideal = (W * stage.clientHeight) / stage.clientWidth; // 横幅いっぱいにしたときの世界の高さ
+    BOX_DEPTH = Math.round(Math.max(DEPTH_MIN, Math.min(DEPTH_MAX, ideal - BOX_TOP - 6)));
+    BOX_B = BOX_TOP + BOX_DEPTH;
+    H = BOX_B + 6;
+  }
+  function resize() {
+    const stage = $('stage');
+    const sw = stage.clientWidth, sh = stage.clientHeight;
+    scale = Math.min(sw / W, sh / H);
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.style.width = W * scale + 'px'; canvas.style.height = H * scale + 'px';
+    canvas.width = Math.round(W * scale * dpr); canvas.height = Math.round(H * scale * dpr);
+  }
+  function draw(now) {
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // 箱
+    ctx.fillStyle = '#fbf6ea';
+    roundRectPath(BOX_L, BOX_TOP - 4, BOX_R - BOX_L, BOX_B - BOX_TOP + 4, 10); ctx.fill();
+    ctx.strokeStyle = '#2f5d62'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(BOX_L, BOX_TOP - 4); ctx.lineTo(BOX_L, BOX_B); ctx.lineTo(BOX_R, BOX_B); ctx.lineTo(BOX_R, BOX_TOP - 4); ctx.stroke();
+    // あふれの線(危ないときは赤く点滅)
+    const danger = overSince != null;
+    ctx.setLineDash([8, 8]); ctx.lineWidth = 2;
+    ctx.strokeStyle = danger && Math.floor(now / 200) % 2 ? '#d64545' : 'rgba(47,93,98,.35)';
+    ctx.beginPath(); ctx.moveTo(BOX_L, BOX_TOP); ctx.lineTo(BOX_R, BOX_TOP); ctx.stroke();
+    ctx.setLineDash([]);
+    // 持っているもの+落ちる場所のガイド
+    if (!gameOver && held != null) {
+      const x = clampX(holdX, held);
+      ctx.strokeStyle = 'rgba(47,93,98,.25)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, holdY(held)); ctx.lineTo(x, BOX_B); ctx.stroke();
+      ctx.globalAlpha = now < canDropAt ? 0.35 : 1;
+      drawItem(evo[held], x, holdY(held), 0);
+      ctx.globalAlpha = 1;
+    }
+    // 箱の中のもの
+    for (const b of bodies) drawItem(evo[b.level], b.position.x, b.position.y, b.angle);
+    // 合体の演出
+    effects = effects.filter((e) => now - e.t < 600);
+    for (const e of effects) {
+      const p = (now - e.t) / 600;
+      ctx.strokeStyle = `rgba(224,123,57,${1 - p})`; ctx.lineWidth = e.big ? 8 : 4;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (1 + p * 0.6), 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = `rgba(47,93,98,${1 - p})`; ctx.font = `800 ${e.big ? 28 : 16}px sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText(e.text, e.x, e.y - e.r - 6 - p * 20);
+    }
+  }
+  function drawItem(it, x, y, angle) {
+    const img = images[it.id];
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    if (it.kind === 'polygon' && img) {
+      ctx.drawImage(img, it.drawOff.x, it.drawOff.y, it.w, it.h);
+    } else {
+      // 画像がないものは、色の丸に名前
+      ctx.beginPath(); ctx.arc(0, 0, it.r, 0, Math.PI * 2);
+      ctx.fillStyle = LEVEL_COLORS[it.level % LEVEL_COLORS.length]; ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.max(9, it.r / 2.5)}px sans-serif`;
+      ctx.fillText(it.name, 0, 0, it.r * 1.8);
+    }
+    ctx.restore();
+  }
+  function roundRectPath(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  // ---- 動かす ----
+  let last = 0, acc = 0;
+  const STEP = 1000 / 120; // 細かく刻んで、めり込みやすり抜けを減らす
+  function loop(now) {
+    if (!last) last = now;
+    acc += Math.min(100, now - last); last = now;
+    while (acc >= STEP) {
+      if (!gameOver) Engine.update(engine, STEP);
+      acc -= STEP;
+    }
+    if (!gameOver) checkOver(now);
+    draw(now);
+    requestAnimationFrame(loop);
+  }
+
+  // ---- 指・マウス ----
+  function toWorldX(clientX) {
+    const r = canvas.getBoundingClientRect();
+    return (clientX - r.left) / scale;
+  }
+  const stage = $('stage');
+  let pressing = false;
+  stage.addEventListener('pointerdown', (e) => { pressing = true; holdX = toWorldX(e.clientX); stage.setPointerCapture(e.pointerId); });
+  stage.addEventListener('pointermove', (e) => { if (pressing || e.pointerType === 'mouse') holdX = toWorldX(e.clientX); });
+  stage.addEventListener('pointerup', (e) => { if (!pressing) return; pressing = false; holdX = toWorldX(e.clientX); drop(); });
+  stage.addEventListener('pointercancel', () => { pressing = false; });
+
+  $('again').addEventListener('click', start);
+  $('restart').addEventListener('click', () => {
+    if (gameOver || bodies.size === 0 || confirm('いまのゲームを終えて、最初からやり直しますか?')) start();
+  });
+  $('copy').addEventListener('click', async () => {
+    const text = `海士町 合体パズル(試作)で ${score}点!「${evo[topLevel].name}」まで進化した`;
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    $('copy').textContent = 'コピーしました';
+    setTimeout(() => { $('copy').textContent = '結果をコピー(Slackに貼る用)'; }, 1500);
+  });
+  // 下の列が並んだときやブラウザのバーが出入りしたときも、箱の大きさを決め直す
+  new ResizeObserver(resize).observe($('stage'));
+  window.addEventListener('resize', resize);
+
+  // 試すとき用:ブラウザのコンソールから動かせる
+  window.__game = {
+    drop: (x) => { holdX = x; canDropAt = 0; drop(); },
+    spawn: (level, x, y) => add(makeBody(level, x ?? W / 2, y ?? BOX_TOP + 40)),
+    state: () => ({ score, topLevel, gameOver, count: bodies.size }),
+    get evo() { return evo; }, get cfg() { return cfg; }, images,
+    // 開発用(src/dev.js から使う)
+    relayout: () => { layout(); fitWorld(); start(); resize(); },
+    setPool: (levels) => { dropPool = levels && levels.length ? levels : null; held = randomDrop(); nextLevel = randomDrop(); updateHud(); },
+    restart: () => start(),
+  };
+
+  load().then(() => {
+    $('loading').hidden = true;
+    buildRoad(); fitWorld(); start(); resize(); requestAnimationFrame(loop);
+    // 開発用の調整画面:アドレスの最後に #dev を付けて開いたときだけ読む
+    if (location.hash === '#dev') { const sc = document.createElement('script'); sc.src = fresh('src/dev.js'); document.body.append(sc); }
+  }).catch((e) => {
+    $('loading').textContent = '読み込めませんでした。README の「動かし方」のとおり、サーバーを立てて開いてください';
+    console.error(e);
+  });
+})();

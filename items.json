@@ -1,0 +1,140 @@
+{
+  "_memo": "evolution が進化の順番(仮)。落ちてくるのは先頭から drop_count 個。順番を変えるときはここだけ直す。形はすべて画像の輪郭(hitbox)。画像がないものは丸で代わりに描く",
+  "drop_count": 5,
+  "base_r": 23,
+  "grow": 1.18,
+  "evolution": [
+    "salt",
+    "mikan",
+    "oyster",
+    "shamoji",
+    "squid",
+    "rice",
+    "gin",
+    "cow",
+    "gotoba",
+    "shrine",
+    "ferry",
+    "nakanoshima"
+  ],
+  "items": {
+    "salt": {
+      "name": "海士乃塩",
+      "image": "assets/private/salt.webp",
+      "shape": "polygon",
+      "license": "許可待ち",
+      "hitbox": "assets/private/salt_hitbox.json",
+      "source": "https://img12.shop-pro.jp/PA01063/059/product/11182337_o4.jpg"
+    },
+    "rice": {
+      "name": "海士の本氣米",
+      "image": "assets/private/rice.webp",
+      "shape": "polygon",
+      "license": "許可待ち",
+      "hitbox": "assets/private/rice_hitbox.json",
+      "source": "https://prtimes.jp/i/73479/47/resize/d73479-47-400efaff86c2f21895c9-0.jpg"
+    },
+    "mikan": {
+      "name": "崎みかん",
+      "image": "assets/private/mikan.webp",
+      "shape": "polygon",
+      "license": "許可待ち(自分で撮れば不要)",
+      "hitbox": "assets/private/mikan_hitbox.json",
+      "source": "https://www.furusato-tax.jp/product/detail/32525/5860003"
+    },
+    "hahnpay": {
+      "name": "ハーンPay",
+      "image": "assets/private/hahnpay.webp",
+      "shape": "polygon",
+      "license": "許可待ち",
+      "hitbox": "assets/private/hahnpay_hitbox.json",
+      "source": "https://prtimes.jp/main/html/rd/p/000000505.000011255.html"
+    },
+    "shamoji": {
+      "name": "しゃもじ",
+      "image": "assets/free/shamoji.webp",
+      "shape": "polygon",
+      "license": "CC BY-SA 4.0",
+      "hitbox": "assets/free/shamoji_hitbox.json",
+      "source": "https://commons.wikimedia.org/wiki/File:Shakushi.jpg"
+    },
+    "oyster": {
+      "name": "岩牡蠣 春香",
+      "image": "assets/private/oyster.webp",
+      "shape": "polygon",
+      "license": "許可待ち(自分で撮れば不要)",
+      "hitbox": "assets/private/oyster_hitbox.json",
+      "source": "https://marche.onward.co.jp/img/topic/7/1651.jpeg"
+    },
+    "squid": {
+      "name": "白いか",
+      "image": "assets/private/squid.webp",
+      "shape": "polygon",
+      "license": "許可待ち(自分で撮れば不要)",
+      "hitbox": "assets/private/squid_hitbox.json",
+      "source": "https://www.zukan-bouz.com/img/Fish/496/Thumb630/kensakiika01.jpg"
+    },
+    "ice": {
+      "name": "Entôのアイス",
+      "image": null,
+      "shape": "circle",
+      "license": "未入手(現地で撮る)"
+    },
+    "gin": {
+      "name": "GodSpirits",
+      "image": "assets/private/gin.webp",
+      "hitbox": "assets/private/gin_hitbox.json",
+      "shape": "polygon",
+      "license": "要許可(商品写真)",
+      "source": "https://whiskey-and-co.com/items/69f32a347570b117912cfba4"
+    },
+    "cow": {
+      "name": "隠岐牛",
+      "image": "assets/private/cow.webp",
+      "shape": "polygon",
+      "license": "許可待ち(自分で撮れば不要)",
+      "hitbox": "assets/private/cow_hitbox.json",
+      "source": "https://furusato.jal.co.jp/img/furusato_voice/producer/2407/main_img01.jpg"
+    },
+    "gotoba": {
+      "name": "後鳥羽上皇",
+      "image": "assets/free/gotoba.webp",
+      "shape": "polygon",
+      "license": "パブリックドメイン",
+      "hitbox": "assets/free/gotoba_hitbox.json",
+      "source": "https://commons.wikimedia.org/wiki/File:Emperor_Go-Toba.jpg"
+    },
+    "shrine": {
+      "name": "隠岐神社",
+      "size": 0.7,
+      "image": "assets/free/shrine.webp",
+      "shape": "polygon",
+      "license": "CC BY-SA 4.0",
+      "hitbox": "assets/free/shrine_hitbox.json",
+      "source": "https://commons.wikimedia.org/wiki/File:Ama_town_Oki_Shrine_ac_(3).jpg"
+    },
+    "ferry": {
+      "name": "フェリー",
+      "size": 0.7,
+      "image": "assets/free/ferry.webp",
+      "shape": "polygon",
+      "license": "パブリックドメイン",
+      "hitbox": "assets/free/ferry_hitbox.json",
+      "source": "https://commons.wikimedia.org/wiki/File:OKi_okikisen.jpg"
+    },
+    "nakanoshima": {
+      "name": "中ノ島",
+      "image": "assets/free/nakanoshima.svg",
+      "shape": "polygon",
+      "hitbox": "assets/free/nakanoshima_hitbox.json",
+      "license": "ODbL(OpenStreetMap)",
+      "source": "https://www.openstreetmap.org/relation/5470920"
+    },
+    "ryugaku": {
+      "name": "大人の島留学アイコン",
+      "image": null,
+      "shape": "circle",
+      "license": "未入手"
+    }
+  }
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>海士町 合体パズル(試作)</title>
+<meta name="claude:search" content="海士町の名物を落として合体させる、スマホ向けの落ち物パズル。同じもの同士がくっつくと次のものに進化し、箱からあふれたら終わり。塩やみかんから始まり、最後は中ノ島になる。">
+<script>window.PUBLISHED = true;</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="score-box">
+    <div class="score" id="score">0</div>
+    <div class="best">ベスト <span id="best">0</span></div>
+  </div>
+  <div class="next-box">
+    <div class="next-label">つぎ</div>
+    <div class="next-item" id="next"></div>
+  </div>
+  <button class="restart" id="restart" aria-label="最初からやり直す">↺</button>
+</header>
+
+<main class="stage" id="stage">
+  <canvas id="game"></canvas>
+  <div class="hint" id="hint">指で左右に動かして、はなすと落ちる</div>
+  <div class="unlock" id="unlock" aria-live="polite"></div>
+</main>
+<nav class="road" id="road" aria-label="キャラクター一覧(左から進化の順)"></nav>
+
+
+<div class="over" id="over" hidden>
+  <div class="over-card">
+    <div class="over-title">あふれた!</div>
+    <div class="over-score"><span id="overScore">0</span> 点</div>
+    <div class="over-best" id="overBest"></div>
+    <div class="over-reach">
+      <div class="over-reach-label">いちばん進化したもの</div>
+      <div class="over-reach-item" id="overReach"></div>
+    </div>
+    <button class="btn-main" id="again">もう一回</button>
+    <button class="btn-sub" id="copy">結果をコピー(Slackに貼る用)</button>
+  </div>
+</div>
+
+<div class="loading" id="loading">読み込んでいます…</div>
+
+<script src="vendor/decomp.min.js"></script>
+<script src="vendor/matter.min.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
