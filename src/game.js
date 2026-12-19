@@ -22,6 +22,7 @@
   const GROW = 1.18;          // 1段ごとの大きさの倍率
   const DROP_WEIGHTS = [30, 25, 20, 15, 10]; // 落ちてくる5つの出やすさ
   const DROP_COOLDOWN = 550;  // 次を落とせるまで(ms)
+  const LINE_FULL = 0.5;      // 線の幅のこれだけがふさがったら終わり
   const OVER_GRACE = 2000;    // 線を越えてから終わるまで(ms)
   const SETTLE_AGE = 1200;    // 落としてからこの時間までは判定しない(ms)
   const HIT_SCALE = 1;        // 当たり判定は見た目と同じ大きさ(小さいと、めり込んで見える)
@@ -141,7 +142,7 @@
     ]);
     Events.on(engine, 'collisionStart', onCollide);
     Events.on(engine, 'collisionActive', onCollide);
-    bodies.clear(); effects = [];
+    bodies.clear(); effects = []; lineCover = [];
     score = 0; topLevel = 0; overSince = null; gameOver = false; canDropAt = 0;
     held = randomDrop(); nextLevel = randomDrop();
     $('over').hidden = true;
@@ -211,13 +212,46 @@
   }
 
   // ---- あふれ判定 ----
+  // 終わりの判定(どちらかが OVER_GRACE のあいだ続いたら終わり)
+  //  ① 線の幅の LINE_FULL 以上が、止まったものでふさがった
+  //  ② 器からあふれた:体の半分より上(重心)が線より上に出た/箱の外にこぼれた
+  let lineCover = []; // 線をふさいでいる区間 [左, 右](描く用)
+  function crossAt(body, y) {
+    // 体(いくつかの凸の部品)が高さ y の横線と重なる左右のはし
+    let lo = Infinity, hi = -Infinity;
+    const parts = body.parts.length > 1 ? body.parts.slice(1) : body.parts;
+    for (const p of parts) {
+      const vs = p.vertices;
+      for (let i = 0; i < vs.length; i++) {
+        const a = vs[i], c = vs[(i + 1) % vs.length];
+        if ((a.y - y) * (c.y - y) > 0 || a.y === c.y) continue;
+        const x = a.x + ((y - a.y) / (c.y - a.y)) * (c.x - a.x);
+        lo = Math.min(lo, x); hi = Math.max(hi, x);
+      }
+    }
+    return lo < hi ? [Math.max(BOX_L, lo), Math.min(BOX_R, hi)] : null;
+  }
   function checkOver(now) {
-    let over = false;
+    let spill = false;
+    const segs = [];
     for (const b of bodies) {
       if (now - b.born < SETTLE_AGE) continue;
-      if (b.bounds.min.y < BOX_TOP && Math.abs(b.velocity.y) < 1.5) { over = true; break; }
+      const still = Math.abs(b.velocity.y) < 1.5;
+      if (b.position.y > BOX_B + 40 || b.position.x < BOX_L - 20 || b.position.x > BOX_R + 20) spill = true;
+      if (!still || b.bounds.min.y >= BOX_TOP) continue;
+      if (b.position.y < BOX_TOP) spill = true;
+      const seg = crossAt(b, BOX_TOP);
+      if (seg) segs.push(seg);
     }
-    if (over) {
+    // 重なった区間をまとめて、ふさがった長さを出す
+    segs.sort((p, q) => p[0] - q[0]);
+    lineCover = [];
+    for (const sg of segs) {
+      const last = lineCover[lineCover.length - 1];
+      if (last && sg[0] <= last[1]) last[1] = Math.max(last[1], sg[1]); else lineCover.push([...sg]);
+    }
+    const covered = lineCover.reduce((t, [l, r]) => t + (r - l), 0) / (BOX_R - BOX_L);
+    if (spill || covered >= LINE_FULL) {
       if (overSince == null) overSince = now;
       if (now - overSince > OVER_GRACE) endGame();
     } else overSince = null;
@@ -325,6 +359,11 @@
     }
     // 箱の中のもの
     for (const b of bodies) drawItem(evo[b.level], b.position.x, b.position.y, b.angle);
+    // 線をふさいでいるところを太く塗る。ものの上に重ねて見えるように(半分ふさがると終わり)
+    ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.strokeStyle = danger ? '#d64545' : '#e07b39';
+    for (const [l, r] of lineCover) { ctx.beginPath(); ctx.moveTo(l, BOX_TOP); ctx.lineTo(r, BOX_TOP); ctx.stroke(); }
+    ctx.lineCap = 'butt';
     // 合体の演出
     effects = effects.filter((e) => now - e.t < 600);
     for (const e of effects) {
@@ -405,7 +444,7 @@
   window.__game = {
     drop: (x) => { holdX = x; canDropAt = 0; drop(); },
     spawn: (level, x, y) => add(makeBody(level, x ?? W / 2, y ?? BOX_TOP + 40)),
-    state: () => ({ score, topLevel, gameOver, count: bodies.size }),
+    state: () => ({ score, topLevel, gameOver, count: bodies.size, cover: lineCover.length }),
     get evo() { return evo; }, get cfg() { return cfg; }, images,
     // 開発用(src/dev.js から使う)
     relayout: () => { layout(); fitWorld(); start(); resize(); },
