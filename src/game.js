@@ -272,7 +272,7 @@
     $('overReach').innerHTML = '';
     $('overReach').append(picOf(it), document.createTextNode(it.name));
     $('over').hidden = false;
-    if (window.rank) window.rank.over(gameInfo());
+    if (window.rank) window.rank.over({ ...gameInfo(), best: isBest }, start);
     updateHud();
   }
 
@@ -431,22 +431,13 @@
   stage.addEventListener('pointerup', (e) => { if (!pressing) return; pressing = false; holdX = toWorldX(e.clientX); drop(); });
   stage.addEventListener('pointercancel', () => { pressing = false; });
 
-  $('again').addEventListener('click', start);
+  // まだ順位に載せていない人と、記録を更新した人には、始める前に順位を出す(rank.js)
+  $('again').addEventListener('click', () => { if (window.rank && !$('rankOpen').hidden) window.rank.again(); else start(); });
   $('restart').addEventListener('click', () => {
     if (gameOver || bodies.size === 0 || confirm('いまのゲームを終えて、最初からやり直しますか?')) {
       if (!gameOver && drops > 0) T.end({ ...gameInfo(), why: 'restart' });
       start();
     }
-  });
-  $('copy').addEventListener('click', async () => {
-    const text = `海士町 合体パズル(試作)で ${score}点!「${evo[topLevel].name}」まで進化した`;
-    try { await navigator.clipboard.writeText(text); }
-    catch (e) {
-      const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
-      document.execCommand('copy'); ta.remove();
-    }
-    $('copy').textContent = 'コピーしました';
-    setTimeout(() => { $('copy').textContent = '結果をコピー(Slackに貼る用)'; }, 1500);
   });
   // 下の列が並んだときやブラウザのバーが出入りしたときも、箱の大きさを決め直す
   new ResizeObserver(resize).observe($('stage'));

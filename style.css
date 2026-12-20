@@ -121,12 +121,14 @@ canvas { display: block; touch-action: none; position: absolute; bottom: 0; left
 [hidden] { display: none !important; }
 .over-card { max-height: 100%; overflow-y: auto; touch-action: pan-y; }
 .rank-link { display: block; margin: 12px auto 0; padding: 4px 8px; border: 0; background: none; color: var(--sea); font: inherit; font-size: 14px; font-weight: 700; text-decoration: none; cursor: pointer; }
-.rank-mates { margin: 0 0 12px; font-size: 16px; font-weight: 800; color: var(--accent); }
+.rank-mates { margin: 4px 0 0; font-size: 16px; font-weight: 800; color: var(--accent); }
 .rank-card { position: relative; display: flex; flex-direction: column; overflow: hidden; }
-.rank-close { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border: 0; background: none; color: var(--gray); font-size: 26px; line-height: 1; cursor: pointer; }
 .rank-body { margin-top: 14px; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.rank-foot { flex: none; margin-top: 14px; }
+.rank-foot .btn-main + .btn-main { margin-top: 10px; }
+.rank-foot small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; }
 .rank-note { margin: 8px 0; font-size: 13px; line-height: 1.6; color: #5f6f71; }
-.rank-ok { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--sea); }
+.rank-ok { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--sea); }
 .rank-error { margin: 8px 0; font-size: 13px; line-height: 1.6; color: #b3402a; }
 .rank-list { margin: 0; padding: 0; list-style: none; text-align: left; }
 .rank-list li { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; font-size: 15px; }
@@ -139,4 +141,6 @@ canvas { display: block; touch-action: none; position: absolute; bottom: 0; left
 .rank-form label { display: block; text-align: left; font-size: 13px; font-weight: 700; }
 .rank-form input { display: block; width: 100%; margin-top: 6px; padding: 12px; border: 1.5px solid #c9d6d6; border-radius: 12px; background: #fff; font: inherit; font-size: 17px; -webkit-user-select: text; user-select: text; }
 .rank-code { margin: 6px 0; font-size: 40px; font-weight: 800; letter-spacing: .14em; color: var(--accent); -webkit-user-select: text; user-select: text; }
-.rank-steps { margin: 12px 0 18px; padding-left: 22px; text-align: left; font-size: 14px; line-height: 1.8; }
+.rank-steps { margin: 14px 0 4px; padding: 0; list-style-position: inside; text-align: left; font-size: 14px; font-weight: 700; line-height: 1.8; }
+.rank-steps li + li { margin-top: 14px; }
+.rank-steps img { display: block; width: 100%; margin-top: 4px; border: 1px solid #d9ddd6; border-radius: 12px; }
