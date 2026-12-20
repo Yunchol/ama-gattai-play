@@ -115,3 +115,26 @@ canvas { display: block; touch-action: none; position: absolute; bottom: 0; left
 
 .loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--sea-light); font-weight: 700; color: var(--sea); z-index: 20; }
 .loading[hidden] { display: none; }
+
+/* 順位 */
+[hidden] { display: none !important; }
+.over-card { max-height: 100%; overflow-y: auto; touch-action: pan-y; }
+.rank-link { display: block; margin: 12px auto 0; padding: 4px 8px; border: 0; background: none; color: var(--sea); font: inherit; font-size: 14px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.rank-mates { margin: 0 0 12px; font-size: 16px; font-weight: 800; color: var(--accent); }
+.rank-card { position: relative; display: flex; flex-direction: column; overflow: hidden; }
+.rank-close { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border: 0; background: none; color: var(--gray); font-size: 26px; line-height: 1; cursor: pointer; }
+.rank-body { margin-top: 14px; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.rank-note { margin: 8px 0; font-size: 13px; line-height: 1.6; color: #5f6f71; }
+.rank-ok { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--sea); }
+.rank-error { margin: 8px 0; font-size: 13px; line-height: 1.6; color: #b3402a; }
+.rank-list { margin: 0; padding: 0; list-style: none; text-align: left; }
+.rank-list li { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; font-size: 15px; }
+.rank-list li.mine { background: #fff; box-shadow: inset 0 0 0 2px var(--accent); }
+.rank-list em { flex: none; width: 26px; font-style: normal; font-weight: 800; color: var(--gray); }
+.rank-list strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rank-list small { margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: var(--sea-light); color: var(--sea); font-size: 10px; }
+.rank-score { margin: 0 0 12px; font-size: 34px; font-weight: 800; color: var(--sea); }
+.rank-form label { display: block; text-align: left; font-size: 13px; font-weight: 700; }
+.rank-form input { display: block; width: 100%; margin-top: 6px; padding: 12px; border: 1.5px solid #c9d6d6; border-radius: 12px; background: #fff; font: inherit; font-size: 17px; -webkit-user-select: text; user-select: text; }
+.rank-code { margin: 6px 0; font-size: 40px; font-weight: 800; letter-spacing: .14em; color: var(--accent); -webkit-user-select: text; user-select: text; }
+.rank-steps { margin: 12px 0 18px; padding-left: 22px; text-align: left; font-size: 14px; line-height: 1.8; }

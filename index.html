@@ -38,9 +38,23 @@
       <div class="over-reach-label">いちばん進化したもの</div>
       <div class="over-reach-item" id="overReach"></div>
     </div>
+    <p class="rank-mates" id="rankMine" hidden></p>
     <button class="btn-main" id="again">もう一回</button>
+    <div id="rankArea" hidden>
+      <button class="btn-sub" id="rankPost" hidden>この点数を順位に載せる</button>
+      <button class="rank-link" id="rankOpen">みんなの順位を見る</button>
+      <button class="rank-link" id="rankJoin">しまのわの仲間の順位に載せる ›</button>
+    </div>
     <button class="btn-sub" id="copy">結果をコピー(Slackに貼る用)</button>
     <p class="over-note">遊んだ記録(点数や時間)を、名前なしで集めています。ゲームを良くするためです</p>
+  </div>
+</div>
+
+<div class="over" id="rank" hidden>
+  <div class="over-card rank-card" role="dialog" aria-labelledby="rankTitle">
+    <button class="rank-close" id="rankClose" aria-label="閉じる">×</button>
+    <div class="over-title" id="rankTitle"></div>
+    <div class="rank-body" id="rankBody"></div>
   </div>
 </div>
 
@@ -48,6 +62,7 @@
 
 <script src="src/config.js"></script>
 <script src="src/track.js"></script>
+<script src="src/rank.js"></script>
 <script src="vendor/decomp.min.js"></script>
 <script src="vendor/matter.min.js"></script>
 <script src="src/game.js"></script>

@@ -272,6 +272,7 @@
     $('overReach').innerHTML = '';
     $('overReach').append(picOf(it), document.createTextNode(it.name));
     $('over').hidden = false;
+    if (window.rank) window.rank.over(gameInfo());
     updateHud();
   }
 

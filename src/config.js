@@ -3,4 +3,5 @@
 window.AMA_STATS = {
   url: 'https://shima.sotonowa.jp',
   app: 'ama-gattai',
+  rank: true, // 順位(src/rank.js)。false にすると、順位のボタンがぜんぶ消える
 };
