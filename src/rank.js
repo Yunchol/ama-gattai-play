@@ -1,6 +1,6 @@
 // 順位。受け取る側は しまのわの src/app/api/games/rank
 // ・だれでも「みんなの順位」(あだ名と点数)を見られる。自分の点は、あだ名を入れて「載せる」を押したときだけ送る
-// ・しまのわの人は、番号(または しまのわの「あそぶ」に付く合い札)で1回つなぐと、次からは自動で載る
+// ・しまのわの人は、番号(または しまのわのアイコンに付く合い札)で1回つなぐと、次からは自動で載る
 // 合いかぎ(ama-rank-key)は順位だけに使う。遊んだ記録の ama-uid とは別にして、記録と人が結びつかないようにしている
 (() => {
   'use strict';
@@ -57,8 +57,8 @@
     for (const x of r.list) {
       const li = el('li', x.mine ? 'mine' : '');
       const name = el('strong', '', x.name);
-      if (x.member) name.append(el('small', '', 'しまのわ'));
-      li.append(el('em', '', x.rank), name, el('b', '', x.score + '点'));
+      if (x.member && x.name !== 'しまのわの人') name.append(el('small', '', 'しまのわ'));
+      li.append(el('em', '', x.rank), name, el('b', '', x.score + '点'), el('time', '', x.day));
       ol.append(li);
     }
     kids.push(ol);
@@ -70,7 +70,7 @@
         paint(); showBoard(d, d.ok ? '消しました' : '');
       }));
     }
-    if (r.me && r.me.member) kids.push(el('p', 'rank-note', '名前を変える・消すのは、しまのわのゲームの画面でできます'));
+    if (r.me && r.me.member) kids.push(el('p', 'rank-note', '順位から外れるのは、しまのわの順位の画面でできます'));
     sheet('みんなの順位', ...kids);
   }
   async function openBoard() { wait('みんなの順位'); showBoard(await call('board')); paint(); }
@@ -136,6 +136,8 @@
 
   window.rank = { over };
   if (!on) return;
+  $('crown').hidden = false;
+  $('crown').addEventListener('click', openBoard);
   $('rankPost').addEventListener('click', openName);
   $('rankOpen').addEventListener('click', openBoard);
   $('rankJoin').addEventListener('click', openCode);
