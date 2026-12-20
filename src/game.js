@@ -33,6 +33,11 @@
   let engine, held, nextLevel, canDropAt = 0, score = 0, best = 0, topLevel = 0;
   let overSince = null, gameOver = false, holdX = W / 2, started = false;
   let effects = [];
+  // 遊んだ記録用(track.js に渡す)。g: 開いてから何回目のゲームか
+  let gameNo = 0, drops = 0, playMs = 0;
+  const T = window.track || { start() {}, end() {}, game() {} };
+  const gameInfo = () => ({ g: gameNo, score, top: topLevel, drops, ms: Math.round(playMs) });
+  T.game(() => (drops > 0 && !gameOver ? gameInfo() : null));
   let seen = new Set();       // これまでに出したもの(キャラクター一覧で見せる)。ゲームをまたいで残る
   const bodies = new Set();
 
@@ -143,6 +148,7 @@
     Events.on(engine, 'collisionActive', onCollide);
     bodies.clear(); effects = []; lineCover = [];
     score = 0; topLevel = 0; overSince = null; gameOver = false; canDropAt = 0;
+    gameNo++; drops = 0; playMs = 0;
     held = randomDrop(); nextLevel = randomDrop();
     $('over').hidden = true;
     updateHud(); buildRoad();
@@ -202,6 +208,7 @@
     held = nextLevel; nextLevel = randomDrop();
     canDropAt = now + DROP_COOLDOWN;
     if (!started) { started = true; $('hint').classList.add('gone'); }
+    if (drops++ === 0) T.start(gameNo);
     updateHud();
   }
   function clampX(x, level) {
@@ -258,6 +265,7 @@
     gameOver = true;
     const isBest = score > best;
     if (isBest) { best = score; store.set('ama-gattai-best', String(best)); }
+    T.end({ ...gameInfo(), why: 'over', best: isBest });
     $('overScore').textContent = score;
     $('overBest').textContent = isBest ? 'ベスト更新!' : 'ベスト ' + best + ' 点';
     const it = evo[topLevel];
@@ -398,7 +406,9 @@
   const STEP = 1000 / 120; // 細かく刻んで、めり込みやすり抜けを減らす
   function loop(now) {
     if (!last) last = now;
-    acc += Math.min(100, now - last); last = now;
+    const dt = Math.min(100, now - last);
+    acc += dt; last = now;
+    if (!gameOver && drops > 0) playMs += dt; // 遊んでいた時間(画面が隠れているあいだは止まる)
     while (acc >= STEP) {
       if (!gameOver) Engine.update(engine, STEP);
       acc -= STEP;
@@ -422,7 +432,10 @@
 
   $('again').addEventListener('click', start);
   $('restart').addEventListener('click', () => {
-    if (gameOver || bodies.size === 0 || confirm('いまのゲームを終えて、最初からやり直しますか?')) start();
+    if (gameOver || bodies.size === 0 || confirm('いまのゲームを終えて、最初からやり直しますか?')) {
+      if (!gameOver && drops > 0) T.end({ ...gameInfo(), why: 'restart' });
+      start();
+    }
   });
   $('copy').addEventListener('click', async () => {
     const text = `海士町 合体パズル(試作)で ${score}点!「${evo[topLevel].name}」まで進化した`;
