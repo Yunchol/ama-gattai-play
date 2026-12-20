@@ -46,12 +46,14 @@
   }
   const wait = (title) => sheet(title, el('p', 'rank-note', '読み込んでいます…'));
 
+  const myRank = (r) => { const m = r.list.find((x) => x.mine); return m ? `いま ${m.rank}位(${r.total}人の中で)` : ''; };
+
   // ---- 順位 ----
   function showBoard(r, note) {
     if (!r.ok) return sheet('みんなの順位', el('p', 'rank-error', r.error), button('btn-sub', 'もう一度読む', openBoard));
     const kids = [];
     if (note) kids.push(el('p', 'rank-ok', note));
-    if (r.me && r.me.member && r.me.mates) kids.push(el('p', 'rank-mates', `しまのわの仲間の中で ${r.me.mates}位(${r.me.matesTotal}人)`));
+    if (myRank(r)) kids.push(el('p', 'rank-mates', myRank(r)));
     if (!r.list.length) kids.push(el('p', 'rank-note', 'まだ、だれも載せていません'));
     const ol = el('ol', 'rank-list');
     for (const x of r.list) {
@@ -108,7 +110,7 @@
     here.href = C.url.replace(/\/$/, '') + '/asobi?n=' + r.code; here.target = '_blank'; here.rel = 'noreferrer';
     const err = el('p', 'rank-error', 'まだ番号が入っていません'); err.hidden = true;
     sheet('しまのわに入っている人へ',
-      el('p', 'rank-note', '仲間の順位に、この点数を載せられます。番号を入れるのは、はじめの1回だけです'),
+      el('p', 'rank-note', 'しまのわの順位に、あなたの名前でこの点数が載ります。番号を入れるのは、はじめの1回だけです'),
       el('div', 'rank-code', r.code), el('p', 'rank-note', '15分のあいだ使えます'), steps, err,
       button('btn-main', '番号を入れた', async () => {
         const b = await call('board');
@@ -131,7 +133,7 @@
     // つないである人は、自動で載せる。番号を出したままの人は、つながったかを確かめる
     if (!get(LINKED) && !get(WAIT)) return;
     const mine = last, r = await call('submit', last);
-    if (mine === last && r.ok) paint(r.me && r.me.member && r.me.mates ? `しまのわの仲間の中で ${r.me.mates}位` : '');
+    if (mine === last && r.ok) paint(myRank(r));
   }
 
   window.rank = { over };
