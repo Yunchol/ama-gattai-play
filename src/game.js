@@ -34,9 +34,11 @@
   let overSince = null, gameOver = false, holdX = W / 2, started = false;
   let effects = [];
   // 遊んだ記録用(track.js に渡す)。g: 開いてから何回目のゲームか
-  let gameNo = 0, drops = 0, playMs = 0;
+  // playId: ゲーム1回ごとの印。閉じて続きから遊んでも同じなので、しまのわの分析で1回と数えられる
+  let gameNo = 0, drops = 0, playMs = 0, playId = '';
+  let pausedAt = null;        // 一時中断した時刻。遊んでいるあいだは null
   const T = window.track || { start() {}, end() {}, game() {} };
-  const gameInfo = () => ({ g: gameNo, score, top: topLevel, drops, ms: Math.round(playMs) });
+  const gameInfo = () => ({ g: gameNo, p: playId, score, top: topLevel, drops, ms: Math.round(playMs) });
   T.game(() => (drops > 0 && !gameOver ? gameInfo() : null));
   let seen = new Set();       // これまでに出したもの(キャラクター一覧で見せる)。ゲームをまたいで残る
   const bodies = new Set();
@@ -45,7 +47,8 @@
   // 端末に覚えておく(使えないブラウザでも止まらないように)
   const store = {
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 覚えられなくても遊べる */ } },
+    set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; /* 覚えられなくても遊べる */ } },
+    del: (k) => { try { localStorage.removeItem(k); } catch (e) { /* なし */ } },
   };
   // スマホに古い画像やデータが残らないように、毎回読み直す(試作のあいだだけ)
   const fresh = (url) => (window.PUBLISHED ? url : url + (url.includes('?') ? '&' : '?') + 'v=' + (window.V || Date.now()));
@@ -134,7 +137,11 @@
   }
 
   // ---- 始める ----
-  function start() {
+  // saved: 前に遊びかけたゲーム(readSave)。なければ新しいゲーム
+  function start(saved) {
+    // 遊びかけは、そのときの箱の深さのまま戻す(画面の高さが変わっていても、盤面はずれない)
+    if (saved) setDepth(saved.depth); else { fitWorld(); store.del(SAVE); }
+    resize();
     if (engine) { Composite.clear(engine.world, false); Engine.clear(engine); }
     engine = Engine.create({ positionIterations: 20, velocityIterations: 14 });
     engine.gravity.y = 1;
@@ -148,9 +155,11 @@
     Events.on(engine, 'collisionActive', onCollide);
     bodies.clear(); effects = []; lineCover = [];
     score = 0; topLevel = 0; overSince = null; gameOver = false; canDropAt = 0;
-    gameNo++; drops = 0; playMs = 0;
+    gameNo++; drops = 0; playMs = 0; pausedAt = null;
+    playId = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
     held = randomDrop(); nextLevel = randomDrop();
-    $('over').hidden = true;
+    $('over').hidden = true; $('paused').hidden = true;
+    if (saved) putBack(saved);
     updateHud(); buildRoad();
   }
   function randomDrop() {
@@ -159,6 +168,65 @@
     let r = Math.random() * sum;
     for (let i = 0; i < n; i++) { if ((r -= ws[i]) < 0) return i; }
     return 0;
+  }
+
+  // ---- 一時中断と、続きから ----
+  // 遊びかけの盤面をこのブラウザに覚えておく。ゲームが終わるか、やり直したら消す
+  const SAVE = 'ama-gattai-save';
+  // 進化の順番や大きさを変えたら、前の盤面は合わないので使わない
+  const rules = () => JSON.stringify([cfg.drop_count, cfg.base_r, cfg.grow, evo.map((it) => [it.id, it.size || 1])]);
+  function save() {
+    if (gameOver || drops === 0) return false;
+    const now = pausedAt ?? performance.now(); // 経過した時間は、中断した時点で数える
+    return store.set(SAVE, JSON.stringify({
+      rules: rules(), depth: BOX_DEPTH, playId, score, top: topLevel, drops, ms: playMs, held, next: nextLevel, holdX,
+      wait: Math.max(0, canDropAt - now), over: overSince == null ? null : now - overSince,
+      items: [...bodies].map((b) => {
+        const v = Body.getVelocity(b);
+        return [b.level, b.position.x, b.position.y, b.angle, v.x, v.y, Body.getAngularVelocity(b), Math.min(SETTLE_AGE, now - b.born)];
+      }),
+    }));
+  }
+  function readSave() {
+    try {
+      const s = JSON.parse(store.get(SAVE));
+      if (!s || s.rules !== rules() || !(s.drops > 0) || !Array.isArray(s.items)) return null;
+      const lv = (n) => Number.isInteger(n) && n >= 0 && n < evo.length;
+      const ok = lv(s.held) && lv(s.next) && lv(s.top) && [s.depth, s.score, s.ms, s.holdX, s.wait].every(Number.isFinite)
+        && s.items.every((i) => Array.isArray(i) && i.length === 8 && lv(i[0]) && i.every(Number.isFinite));
+      return ok ? s : null;
+    } catch (e) { return null; }
+  }
+  function putBack(s) {
+    const now = performance.now();
+    ({ playId, score, drops, held, holdX } = s);
+    topLevel = s.top; playMs = s.ms; nextLevel = s.next;
+    canDropAt = now + s.wait; overSince = s.over == null ? null : now - s.over;
+    for (const [level, x, y, angle, vx, vy, spin, age] of s.items) {
+      const b = makeBody(level, x, y);
+      Body.setAngle(b, angle); Body.setVelocity(b, { x: vx, y: vy }); Body.setAngularVelocity(b, spin);
+      b.born = now - age;
+      add(b);
+    }
+    started = true; $('hint').classList.add('gone');
+  }
+  function pause() {
+    if (gameOver || pausedAt != null) return;
+    pausedAt = performance.now(); pressing = false;
+    const kept = save();
+    $('pausedScore').textContent = score;
+    $('pausedNote').hidden = !kept; // 覚えられなかったときは、続きから遊べると言わない
+    $('paused').hidden = false;
+  }
+  function resume() {
+    if (pausedAt == null) return;
+    // 止まっていた分だけ、時刻で数えているものをずらす
+    const gap = performance.now() - pausedAt;
+    for (const b of bodies) b.born += gap;
+    for (const e of effects) e.t += gap;
+    canDropAt += gap; if (overSince != null) overSince += gap;
+    pausedAt = null;
+    $('paused').hidden = true;
   }
 
   // ---- 合体 ----
@@ -200,7 +268,7 @@
   // ---- 落とす ----
   function drop() {
     const now = performance.now();
-    if (gameOver || now < canDropAt || held == null) return;
+    if (gameOver || pausedAt != null || now < canDropAt || held == null) return;
     const it = evo[held];
     const b = makeBody(held, clampX(holdX, held), holdY(held));
     Body.setAngle(b, (Math.random() - 0.5) * 0.2);
@@ -209,6 +277,7 @@
     canDropAt = now + DROP_COOLDOWN;
     if (!started) { started = true; $('hint').classList.add('gone'); }
     if (drops++ === 0) T.start(gameNo);
+    save(); // 急に閉じられても、ここまでは残る
     updateHud();
   }
   function clampX(x, level) {
@@ -262,7 +331,7 @@
     } else overSince = null;
   }
   function endGame() {
-    gameOver = true;
+    gameOver = true; store.del(SAVE);
     const isBest = score > best;
     if (isBest) { best = score; store.set('ama-gattai-best', String(best)); }
     T.end({ ...gameInfo(), why: 'over', best: isBest });
@@ -272,7 +341,7 @@
     $('overReach').innerHTML = '';
     $('overReach').append(picOf(it), document.createTextNode(it.name));
     $('over').hidden = false;
-    if (window.rank) window.rank.over({ ...gameInfo(), best: isBest }, start);
+    if (window.rank) window.rank.over({ ...gameInfo(), best: isBest }, () => start());
     updateHud();
   }
 
@@ -329,7 +398,10 @@
   function fitWorld() {
     const stage = $('stage');
     const ideal = (W * stage.clientHeight) / stage.clientWidth; // 横幅いっぱいにしたときの世界の高さ
-    BOX_DEPTH = Math.round(Math.max(DEPTH_MIN, Math.min(DEPTH_MAX, ideal - BOX_TOP - 6)));
+    setDepth(Math.round(Math.max(DEPTH_MIN, Math.min(DEPTH_MAX, ideal - BOX_TOP - 6))));
+  }
+  function setDepth(depth) {
+    BOX_DEPTH = depth;
     BOX_B = BOX_TOP + BOX_DEPTH;
     H = BOX_B + 6;
   }
@@ -406,6 +478,7 @@
   let last = 0, acc = 0;
   const STEP = 1000 / 120; // 細かく刻んで、めり込みやすり抜けを減らす
   function loop(now) {
+    if (pausedAt != null) { last = now; draw(pausedAt); requestAnimationFrame(loop); return; }
     if (!last) last = now;
     const dt = Math.min(100, now - last);
     acc += dt; last = now;
@@ -433,9 +506,15 @@
 
   // まだ順位に載せていない人と、記録を更新した人には、始める前に順位を出す(rank.js)
   $('again').addEventListener('click', () => { if (window.rank && !$('rankOpen').hidden) window.rank.again(); else start(); });
+  $('pause').addEventListener('click', pause);
+  $('resume').addEventListener('click', resume);
+  // ほかのアプリに切り替えた・閉じたときも、自動で中断する
+  const leave = () => { if (drops > 0) pause(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
+  window.addEventListener('pagehide', leave);
   $('restart').addEventListener('click', () => {
-    if (gameOver || bodies.size === 0 || confirm('いまのゲームを終えて、最初からやり直しますか?')) {
-      if (!gameOver && drops > 0) T.end({ ...gameInfo(), why: 'restart' });
+    if (drops === 0 || confirm('いまのゲームを終えて、最初からやり直しますか?')) {
+      if (drops > 0) T.end({ ...gameInfo(), why: 'restart' });
       start();
     }
   });
@@ -447,13 +526,17 @@
   window.__game = {
     drop: (x) => { holdX = x; canDropAt = 0; drop(); },
     spawn: (level, x, y) => add(makeBody(level, x ?? W / 2, y ?? BOX_TOP + 40)),
-    state: () => ({ score, topLevel, gameOver, count: bodies.size, cover: lineCover.length }),
+    state: () => ({ score, topLevel, gameOver, paused: pausedAt != null, held, nextLevel, drops, playId, playMs, count: bodies.size, cover: lineCover.length,
+      items: [...bodies].map((b) => [b.level, b.position.x, b.position.y, b.angle]) }),
     get evo() { return evo; },
   };
 
   load().then(() => {
     $('loading').hidden = true;
-    buildRoad(); fitWorld(); start(); resize(); requestAnimationFrame(loop);
+    const saved = readSave();
+    start(saved);
+    if (saved) pause(); // すぐ動き出さないよう、「続きから遊ぶ」を押すまで止めておく
+    requestAnimationFrame(loop);
   }).catch((e) => {
     $('loading').textContent = '読み込めませんでした。README の「動かし方」のとおり、サーバーを立てて開いてください';
     console.error(e);

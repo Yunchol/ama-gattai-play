@@ -45,7 +45,9 @@ body { position: relative; }
   border: 1.5px solid var(--gray); background: transparent; color: var(--gray);
   font-size: 20px; cursor: pointer; padding: 0;
 }
-#crown { display: grid; place-items: center; color: var(--accent); border-color: var(--accent); }
+#crown, #pause { display: grid; place-items: center; }
+#crown { color: var(--accent); border-color: var(--accent); }
+#pause { color: var(--sea); border-color: var(--sea); }
 
 /* 真ん中:箱 */
 .stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: end center; touch-action: none; }
@@ -112,6 +114,7 @@ canvas { display: block; touch-action: none; position: absolute; bottom: 0; left
 }
 .btn-main { background: var(--sea); color: #fff; border: none; }
 .btn-sub { background: transparent; color: var(--sea); border: 1.5px solid var(--sea); margin-top: 10px; font-size: 15px; padding: 11px; }
+.paused-note { margin: 8px 0 20px; font-size: 13px; line-height: 1.6; color: #5f6f71; }
 .over-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; color: #8a8f94; }
 
 .loading { position: fixed; inset: 0; display: grid; place-items: center; background: var(--sea-light); font-weight: 700; color: var(--sea); z-index: 20; }
