@@ -19,7 +19,7 @@
     <div class="next-item" id="next"></div>
   </div>
   <button class="restart" id="crown" aria-label="順位を見る" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5z"/></svg></button>
-  <button class="restart" id="pause" aria-label="一時中断する"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
+  <button class="restart" id="pause" aria-label="一時中断する" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
 </header>
 
 <main class="stage" id="stage">
@@ -32,11 +32,13 @@
 
 <div class="over" id="paused" hidden>
   <div class="over-card" role="dialog" aria-labelledby="pausedTitle">
-    <div class="over-title" id="pausedTitle">一時中断中</div>
+    <div class="paused-title" id="pausedTitle"></div>
+    <p class="paused-note" id="pausedNote"></p>
     <div class="over-score"><span id="pausedScore">0</span> 点</div>
-    <p class="paused-note" id="pausedNote">閉じても、続きから遊べます</p>
+    <button class="btn-main" id="keep">保存して中断する</button>
     <button class="btn-main" id="resume">続きから遊ぶ</button>
-    <button class="btn-sub" id="restart">最初からやり直す</button>
+    <button class="btn-sub" id="back">ゲームに戻る</button>
+    <button class="rank-link" id="restart">最初からやり直す</button>
   </div>
 </div>
 

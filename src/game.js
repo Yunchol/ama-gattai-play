@@ -210,13 +210,23 @@
     }
     started = true; $('hint').classList.add('gone');
   }
-  function pause() {
-    if (gameOver || pausedAt != null) return;
-    pausedAt = performance.now(); pressing = false;
-    const kept = save();
+  // 中断の画面。ask: 中断するか聞く / saved: 保存した / back: 離れて戻ってきた・開き直した
+  function showPaused(how, kept) {
+    $('pausedTitle').textContent = how === 'ask' ? '一時中断しますか?' : how === 'back' ? '続きがあります' : kept ? '保存しました' : '保存できませんでした';
+    $('pausedTitle').classList.toggle('ok', how === 'saved' && kept);
+    $('pausedNote').textContent = kept ? '閉じて大丈夫です' : '閉じると、このゲームは消えます';
+    $('pausedNote').hidden = how !== 'saved';
     $('pausedScore').textContent = score;
-    $('pausedNote').hidden = !kept; // 覚えられなかったときは、続きから遊べると言わない
+    $('keep').hidden = $('back').hidden = how !== 'ask';
+    $('resume').hidden = how === 'ask';
+    $('restart').hidden = how === 'saved';
     $('paused').hidden = false;
+  }
+  function pause(how) {
+    if (gameOver || drops === 0) return;
+    if (pausedAt == null) { pausedAt = performance.now(); pressing = false; }
+    save(); // 聞いているあいだに閉じられても、続きから遊べるように
+    showPaused(how);
   }
   function resume() {
     if (pausedAt == null) return;
@@ -358,6 +368,7 @@
   function updateHud() {
     $('score').textContent = score;
     $('best').textContent = Math.max(best, score);
+    $('pause').hidden = drops === 0; // まだ何も落としていないときは、止めるものがない
     const nx = $('next'); nx.innerHTML = '';
     if (nextLevel != null) nx.append(picOf(evo[nextLevel]));
   }
@@ -506,10 +517,12 @@
 
   // まだ順位に載せていない人と、記録を更新した人には、始める前に順位を出す(rank.js)
   $('again').addEventListener('click', () => { if (window.rank && !$('rankOpen').hidden) window.rank.again(); else start(); });
-  $('pause').addEventListener('click', pause);
+  $('pause').addEventListener('click', () => pause('ask'));
+  $('keep').addEventListener('click', () => showPaused('saved', save()));
+  $('back').addEventListener('click', resume);
   $('resume').addEventListener('click', resume);
   // ほかのアプリに切り替えた・閉じたときも、自動で中断する
-  const leave = () => { if (drops > 0) pause(); };
+  const leave = () => { if (pausedAt == null || !$('keep').hidden) pause('back'); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
   window.addEventListener('pagehide', leave);
   $('restart').addEventListener('click', () => {
@@ -535,7 +548,7 @@
     $('loading').hidden = true;
     const saved = readSave();
     start(saved);
-    if (saved) pause(); // すぐ動き出さないよう、「続きから遊ぶ」を押すまで止めておく
+    if (saved) pause('back'); // すぐ動き出さないよう、「続きから遊ぶ」を押すまで止めておく
     requestAnimationFrame(loop);
   }).catch((e) => {
     $('loading').textContent = '読み込めませんでした。README の「動かし方」のとおり、サーバーを立てて開いてください';
