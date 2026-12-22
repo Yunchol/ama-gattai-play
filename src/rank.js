@@ -2,6 +2,7 @@
 // ・だれでも「みんなの順位」(あだ名と点数)を見られる。自分の点は、あだ名を入れて「載せる」を押した人だけ送る。一度載せたら、次からは最高点を自動で載せる
 // ・終わった画面は「もう一回」「順位を見る」だけ。「もう一回」の前に順位をはさむのは、まだ載せていない人と、記録を更新した人(本人が決定)
 // ・しまのわの人は、番号(または しまのわのアイコンに付く合い札)で1回つなぐと、次からは自動で載る
+// ・順位の行に、終わったときの盤面の絵が付く(2026-12-22)。送るのは記録を更新したときだけ。行を押すと大きく出る
 // 合いかぎ(ama-rank-key)は順位だけに使う。遊んだ記録の ama-uid とは別にして、記録と人が結びつかないようにしている
 (() => {
   'use strict';
@@ -36,6 +37,8 @@
   }
 
   let last = null;    // 終わったばかりのゲーム { score, top, drops, ms }。遊んでいる途中は null
+  let pic = null;     // そのゲームの終わったときの盤面の絵(data URL)。順位に載る点を送るときだけ付ける
+  const withPic = () => (pic ? { ...last, pic } : last);
   let fresh = false;  // 記録を更新したか
   let pending = null; // 終わったときに先に読んでおいた順位
   let play = null;    // もう一回始める(game.js の start)
@@ -53,7 +56,7 @@
     $('rankBody').scrollTop = mine ? mine.offsetTop - $('rankBody').clientHeight / 2 : 0;
   }
   const close = () => { $('rank').hidden = true; };
-  const replay = () => { close(); last = null; pending = null; play(); };
+  const replay = () => { close(); last = null; pic = null; pending = null; play(); };
   const note = (text) => el('p', 'rank-note', text);
   const two = (cls, text, small, fn) => { const b = button(cls, text, fn); b.append(el('small', '', small)); return b; };
 
@@ -77,6 +80,15 @@
       const name = el('strong', '', x.name);
       if (x.member && x.name !== 'しまのわの人') name.append(el('small', '', 'しまのわ'));
       li.append(el('em', '', x.rank), name, el('b', '', x.score + '点'), el('time', '', x.day));
+      // 盤面の絵がある行は、行ぜんぶを押せる形にして、絵の印を付ける
+      if (x.pic) {
+        li.classList.add('has-pic'); li.tabIndex = 0; li.setAttribute('role', 'button');
+        li.setAttribute('aria-label', `${x.rank}位 ${x.name} ${x.score}点の、終わったときの盤面を見る`);
+        const mark = el('i', 'pic-mark'); mark.innerHTML = PIC_ICON; li.append(mark);
+        const open = () => showPic(x);
+        li.addEventListener('click', open);
+        li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+      }
       ol.append(li);
     }
     kids.push(ol);
@@ -94,13 +106,34 @@
     if (ok) $('rankTitle').append(el('div', 'rank-ok', ok));
     if (myRank(r)) $('rankTitle').append(el('div', 'rank-mates', myRank(r)));
   }
+  // ---- 盤面の絵 ----
+  // 順位の上に重ねて出す。閉じると、順位の同じ場所に戻る
+  const PIC_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>';
+  function showPic(x) {
+    const view = el('div', 'pic-view'); view.setAttribute('role', 'dialog'); view.setAttribute('aria-label', '終わったときの盤面');
+    const head = el('div', 'pic-head');
+    head.append(el('em', '', x.rank + '位'), el('strong', '', x.name), el('b', '', x.score + '点'));
+    const img = el('img'); img.alt = `${x.name}さんの、終わったときの盤面`;
+    const err = el('p', 'rank-error', '盤面を読み込めませんでした'); err.hidden = true;
+    img.addEventListener('error', () => { img.hidden = true; err.hidden = false; });
+    img.src = C.url.replace(/\/$/, '') + '/api/games/pic/' + x.pic;
+    const shut = () => { view.remove(); document.removeEventListener('keydown', esc); };
+    const esc = (e) => { if (e.key === 'Escape') shut(); };
+    const back = button('btn-sub', '閉じる', shut);
+    view.append(head, img, err, back);
+    view.addEventListener('click', (e) => { if (e.target === view || e.target === img) shut(); });
+    document.addEventListener('keydown', esc);
+    document.body.append(view);
+    back.focus();
+  }
+
   // 載せている人は最高点を送ってから、そうでない人はそのまま、今の順位を読む。番号を出したままの人は、つながったかも分かる
   async function load() {
     if (last && last.score > 0) {
-      if (get(LINKED)) return call('submit', last);
+      if (get(LINKED)) return call('submit', fresh ? withPic() : last);
       const sent = last.score;
       if (get(POSTED) && get(NAME) && sent > Number(get(POSTED))) {
-        const r = await call('post', { ...last, name: get(NAME) });
+        const r = await call('post', { ...withPic(), name: get(NAME) });
         if (r.ok) { set(POSTED, String(sent)); return r; }
       }
       if (get(WAIT)) return call('submit', last);
@@ -135,7 +168,7 @@
       e.preventDefault();
       if (ok.disabled) return;
       ok.disabled = true; err.hidden = true;
-      const t = turn, sent = last.score, r = await call('post', { ...last, name: input.value });
+      const t = turn, sent = last.score, r = await call('post', { ...withPic(), name: input.value });
       ok.disabled = false;
       if (!r.ok) { err.textContent = r.error; err.hidden = false; return; }
       set(NAME, input.value); set(POSTED, String(sent)); fresh = false;
@@ -166,7 +199,8 @@
     }
     const err = el('p', 'rank-error', 'まだ番号が入っていません'); err.hidden = true;
     const done = button('btn-main', '番号を入れた', async () => {
-      const b = await call('board');
+      // つながっていれば、この点に盤面の絵も付ける(つながる前に送った点には、まだ絵がない)
+      const b = await call('submit', withPic());
       if (t !== turn || $('rank').hidden) return;
       if (b.ok && b.me && b.me.member) { pending = Promise.resolve(b); fresh = false; return showBoard(b, 'done', 'つながりました'); }
       err.textContent = b.ok ? 'まだ番号が入っていません。しまのわで番号を入れてから、押してください' : b.error; err.hidden = false;
@@ -181,6 +215,7 @@
     if (!on) return;
     play = start;
     last = { score: info.score, top: info.top, drops: info.drops, ms: info.ms };
+    pic = info.pic || null;
     fresh = get(LINKED) ? info.best : last.score > Number(get(POSTED) || 0);
     pending = load();
   }

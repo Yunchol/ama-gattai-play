@@ -351,8 +351,24 @@
     $('overReach').innerHTML = '';
     $('overReach').append(picOf(it), document.createTextNode(it.name));
     $('over').hidden = false;
-    if (window.rank) window.rank.over({ ...gameInfo(), best: isBest }, () => start());
+    if (window.rank) window.rank.over({ ...gameInfo(), best: isBest, pic: boardPic() }, () => start());
     updateHud();
+  }
+
+  // 終わったときの盤面を、箱の中だけ小さな絵にする(順位に付ける。rank.js)。端末の画面ではなく、ゲームの絵だけ
+  // webp が作れないブラウザ(iPhone の Safari など)は jpeg。作れなければ付けない
+  function boardPic() {
+    try {
+      draw(performance.now()); // 持っているもの・ガイドの線を消した、終わったときの形に描きなおす
+      const out = document.createElement('canvas'), k = canvas.width / W;
+      const x0 = Math.max(0, (BOX_L - 4) * k), w0 = Math.min(canvas.width - x0, (BOX_R - BOX_L + 8) * k);
+      out.width = 360; out.height = Math.round(out.width * canvas.height / w0);
+      const c = out.getContext('2d');
+      c.fillStyle = '#d6eaea'; c.fillRect(0, 0, out.width, out.height);
+      c.drawImage(canvas, x0, 0, w0, canvas.height, 0, 0, out.width, out.height);
+      const webp = out.toDataURL('image/webp', 0.8);
+      return webp.startsWith('data:image/webp') ? webp : out.toDataURL('image/jpeg', 0.85);
+    } catch (e) { return null; }
   }
 
   // ---- 画面の表示(点数・つぎ・進化の順番) ----
