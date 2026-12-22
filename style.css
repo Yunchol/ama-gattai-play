@@ -147,8 +147,9 @@ canvas { display: block; touch-action: none; position: absolute; bottom: 0; left
 /* 盤面の絵がある行。行ぜんぶを押せる。右に絵の印 */
 .rank-list li.has-pic { cursor: pointer; }
 .rank-list li.has-pic:active { background: var(--sea-light); }
-.rank-list .pic-mark { flex: none; display: grid; place-items: center; width: 20px; margin-left: -4px; color: var(--sea); }
-.rank-list li:not(.has-pic)::after { content: ""; flex: none; width: 16px; }
+.rank-list li.has-pic:active .pic-mark { background: #fff; }
+.rank-list .pic-mark { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin: -4px -2px -4px -4px; border-radius: 9px; background: var(--sea-light); }
+.rank-list li:not(.has-pic)::after { content: ""; flex: none; width: 26px; }
 /* 盤面の絵を大きく。順位の上に重ねる */
 .pic-view { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); background: rgba(31, 43, 45, .82); }
 .pic-head { display: flex; align-items: baseline; gap: 10px; max-width: 360px; width: 100%; color: #fff; font-size: 16px; }

@@ -108,7 +108,8 @@
   }
   // ---- 盤面の絵 ----
   // 順位の上に重ねて出す。閉じると、順位の同じ場所に戻る
-  const PIC_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>';
+  // 盤面の印:ゲームの箱に、まるいものが積まれた形(写真の絵だと、何の絵か分かりにくい)
+  const PIC_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="8.6" cy="15.6" r="3.5" fill="#e07b39"/><circle cx="15.6" cy="16.1" r="3.1" fill="#f2b36b"/><circle cx="12.3" cy="9.7" r="3.1" fill="#e07b39"/><path d="M4 5v12.5A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V5" fill="none" stroke="#2f5d62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function showPic(x) {
     const view = el('div', 'pic-view'); view.setAttribute('role', 'dialog'); view.setAttribute('aria-label', '終わったときの盤面');
     const head = el('div', 'pic-head');
