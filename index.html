@@ -2,76 +2,16 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>海士町 合体パズル</title>
-<meta name="claude:search" content="海士町の名物を落として合体させる、スマホ向けの落ち物パズル。同じもの同士がくっつくと次のものに進化し、箱からあふれたら終わり。塩やみかんから始まり、最後は中ノ島になる。">
-<script>window.PUBLISHED = true;</script>
-<link rel="stylesheet" href="style.css">
+<link rel="canonical" href="https://shima.sotonowa.jp/play/ama-gattai">
+<script>location.replace('https://shima.sotonowa.jp/play/ama-gattai' + location.search);</script>
+<meta http-equiv="refresh" content="0; url=https://shima.sotonowa.jp/play/ama-gattai">
+<style>body{font-family:system-ui,sans-serif;text-align:center;padding:40px 20px;color:#3b2f27;background:#fbf6ee}a{color:#1f6f78;font-weight:bold}</style>
 </head>
 <body>
-<header class="top">
-  <div class="score-box">
-    <div class="score" id="score">0</div>
-    <div class="best">ベスト <span id="best">0</span></div>
-  </div>
-  <div class="next-box">
-    <div class="next-label">つぎ</div>
-    <div class="next-item" id="next"></div>
-  </div>
-  <button class="restart" id="crown" aria-label="順位を見る" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5z"/></svg></button>
-  <button class="restart" id="pause" aria-label="一時中断する" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button>
-</header>
-
-<main class="stage" id="stage">
-  <canvas id="game"></canvas>
-  <div class="hint" id="hint">指で左右に動かして、はなすと落ちる</div>
-  <div class="unlock" id="unlock" aria-live="polite"></div>
-</main>
-<nav class="road" id="road" aria-label="キャラクター一覧(左から進化の順)"></nav>
-
-
-<div class="over" id="paused" hidden>
-  <div class="over-card" role="dialog" aria-labelledby="pausedTitle">
-    <div class="paused-title" id="pausedTitle"></div>
-    <p class="paused-note" id="pausedNote"></p>
-    <div class="over-score"><span id="pausedScore">0</span> 点</div>
-    <button class="btn-main" id="keep">保存して中断する</button>
-    <button class="btn-main" id="resume">続きから遊ぶ</button>
-    <button class="btn-sub" id="back">ゲームに戻る</button>
-    <button class="rank-link" id="restart">最初からやり直す</button>
-  </div>
-</div>
-
-<div class="over" id="over" hidden>
-  <div class="over-card">
-    <div class="over-title">あふれた!</div>
-    <div class="over-score"><span id="overScore">0</span> 点</div>
-    <div class="over-best" id="overBest"></div>
-    <div class="over-reach">
-      <div class="over-reach-label">いちばん進化したもの</div>
-      <div class="over-reach-item" id="overReach"></div>
-    </div>
-    <button class="btn-main" id="again">もう一回</button>
-    <button class="btn-sub" id="rankOpen" hidden>順位を見る</button>
-    <p class="over-note">遊んだ記録(点数や時間)を、名前なしで集めています。ゲームを良くするためです</p>
-  </div>
-</div>
-
-<div class="over" id="rank" hidden>
-  <div class="over-card rank-card" role="dialog" aria-labelledby="rankTitle">
-    <div class="over-title" id="rankTitle"></div>
-    <div class="rank-body" id="rankBody"></div>
-    <div class="rank-foot" id="rankFoot"></div>
-  </div>
-</div>
-
-<div class="loading" id="loading">読み込んでいます…</div>
-
-<script src="src/config.js"></script>
-<script src="src/track.js"></script>
-<script src="src/rank.js"></script>
-<script src="vendor/decomp.min.js"></script>
-<script src="vendor/matter.min.js"></script>
-<script src="src/game.js"></script>
+<p>海士町 合体パズルは、新しい場所に移りました。</p>
+<p><a href="https://shima.sotonowa.jp/play/ama-gattai">新しい場所で遊ぶ</a></p>
 </body>
 </html>
