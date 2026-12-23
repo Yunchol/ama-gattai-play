@@ -3,7 +3,7 @@
 // ・終わった画面は「もう一回」「順位を見る」だけ。「もう一回」の前に順位をはさむのは、まだ載せていない人と、記録を更新した人(本人が決定)
 // ・しまのわの人は、番号(または しまのわのアイコンに付く合い札)で1回つなぐと、次からは自動で載る
 // ・順位の行に、終わったときの盤面の絵が付く(2026-12-22)。送るのは記録を更新したときだけ。行を押すと大きく出る
-// 合いかぎ(ama-rank-key)は順位だけに使う。遊んだ記録の ama-uid とは別にして、記録と人が結びつかないようにしている
+// 合いかぎ(ama-rank-key)は順位だけに使う。遊んだ記録の ama-uid も一緒に送り、しまのわとつないだ人は運営の「ゲーム」で名前が出る(2026-12-23 本人が決定。見るのは運営だけ)
 (() => {
   'use strict';
   const C = window.AMA_STATS || {};
@@ -26,7 +26,7 @@
     try {
       const res = await fetch(C.url.replace(/\/$/, '') + '/api/games/rank', {
         method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ ...data, do: what, app: C.app, key }),
+        body: JSON.stringify({ ...data, do: what, app: C.app, key, uid: get('ama-uid') }),
       });
       r = await res.json();
     } catch (e) { return { ok: false, error: '順位につながりませんでした。電波を確かめて、もう一度ためしてください' }; }
