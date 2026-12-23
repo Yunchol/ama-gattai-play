@@ -6,8 +6,27 @@
 <meta name="robots" content="noindex">
 <title>海士町 合体パズル</title>
 <link rel="canonical" href="https://shima.sotonowa.jp/play/ama-gattai">
-<script>location.replace('https://shima.sotonowa.jp/play/ama-gattai' + location.search);</script>
-<meta http-equiv="refresh" content="0; url=https://shima.sotonowa.jp/play/ama-gattai">
+<script>
+// 引っ越し(2026-12-23):このブラウザに残っている ama- の記録(最高点・中断中のゲーム・順位の合いかぎなど)を #move= に付けて持っていく。
+// 受け取るのはゲームの src/move.js。持っていくのは1回だけ(2回目からは送るだけ。前の中断中のゲームが生き返らないように)
+(function () {
+  var to = 'https://shima.sotonowa.jp/play/ama-gattai' + location.search, data = {}, n = 0;
+  try {
+    if (!localStorage.getItem('ama-moved')) {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (/^ama-/.test(k)) { data[k] = localStorage.getItem(k); n++; }
+      }
+      var s = encodeURIComponent(JSON.stringify(data));
+      if (s.length > 60000) { delete data['ama-gattai-save']; s = encodeURIComponent(JSON.stringify(data)); }
+      if (n) to += '#move=' + s;
+      localStorage.setItem('ama-moved', '1');
+    }
+  } catch (e) { /* 記録が読めなくても、送るだけはする */ }
+  location.replace(to);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://shima.sotonowa.jp/play/ama-gattai"></noscript>
 <style>body{font-family:system-ui,sans-serif;text-align:center;padding:40px 20px;color:#3b2f27;background:#fbf6ee}a{color:#1f6f78;font-weight:bold}</style>
 </head>
 <body>
